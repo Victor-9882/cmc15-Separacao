@@ -1,0 +1,27 @@
+# Ambiente virtual (recriado com: pip install -r requirements.txt)
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Dados (MUSDB18, .npz processados, pesos do Open-Unmix): grandes e com licença própria
+data/
+
+# Checkpoints: só os finais (*_best.pt ~40 MB e nmf_dicts.npz) entram no repositório.
+# Os *_last.pt (~118 MB, com o estado do otimizador) passam do limite de 100 MB do GitHub.
+checkpoints/*_last.pt
+checkpoints/*.tmp
+checkpoints/smoke_7s/
+
+# Resultados: estimativas brutas e caches são regeneráveis (scripts/evaluate.py)
+results/estimates/
+results/metrics_cache/
+results/smoke_7s/
+
+# Saídas locais
+saida_separacao/
+grupo*_exame.zip

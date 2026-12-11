@@ -1,0 +1,41 @@
+# Hiperparâmetros do projeto (único lugar onde ficam definidos).
+# Valores de áudio e do modelo conferidos com Jansson et al. (2017), seção 3.1.2.
+
+audio:
+  sr: 8192            # taxa de amostragem de trabalho (Hz)
+  n_fft: 1024         # janela de 125 ms -> resolução de 8 Hz por bin
+  hop: 768            # ~94 ms por frame
+  window: hann
+  n_bins: 512         # 513 bins da STFT menos o bin de Nyquist (divisível por 2^6)
+  patch_frames: 128   # 12 s de contexto (divisível por 2^6)
+
+model:
+  channels: [16, 32, 64, 128, 256, 512]
+  kernel: 5
+  stride: 2
+  leaky_slope: 0.2
+  dropout: 0.5        # nas 3 primeiras camadas do decoder
+  use_skips: true
+
+train:
+  batch_size: 16
+  lr: 1.0e-4
+  optimizer: adam
+  loss: l1
+  max_steps: 60000
+  eval_every: 1000    # passos entre avaliações no conjunto de validação
+  patience: 10        # avaliações sem melhora antes de parar (early stopping)
+  seed: 42
+  num_workers: 2
+  augment:
+    random_gain_db: [-3, 3]   # ganho aleatório em cada fonte antes de remixar
+    swap_accompaniment_prob: 0.0   # mistura incoerente (desligado por padrão)
+
+nmf:
+  beta: 1             # divergência KL
+  k_vocals: 50
+  k_accomp: 100
+  n_train_tracks: 30  # músicas usadas para aprender os dicionários
+  frames_per_track: 2000
+  iters_train: 200
+  iters_test: 100

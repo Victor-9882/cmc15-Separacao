@@ -1,0 +1,12 @@
+torch>=2.1
+numpy
+scipy
+librosa
+soundfile
+musdb
+museval
+matplotlib
+tqdm
+pyyaml
+pytest
+openunmix
