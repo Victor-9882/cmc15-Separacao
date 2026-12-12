@@ -1,0 +1,64 @@
+Variante: unet | parâmetros: 9,823,313 | dispositivo: cuda
+Treino: 86 músicas | validação: 14 músicas, 303 recortes fixos
+Tempo por passo: 0.019 s -> 60000 passos ≈ 0.3 h (sem contar a validação)
+passo   1000 | treino 0.004293 | validação 0.003485 *melhor* | 0.3 min
+passo   2000 | treino 0.003278 | validação 0.003305 *melhor* | 0.6 min
+passo   3000 | treino 0.003067 | validação 0.003214 *melhor* | 1.0 min
+passo   4000 | treino 0.002893 | validação 0.003112 *melhor* | 1.3 min
+passo   5000 | treino 0.002798 | validação 0.003096 *melhor* | 1.6 min
+passo   6000 | treino 0.002700 | validação 0.003181 | 1.9 min
+passo   7000 | treino 0.002674 | validação 0.003035 *melhor* | 2.3 min
+passo   8000 | treino 0.002577 | validação 0.003032 *melhor* | 2.6 min
+passo   9000 | treino 0.002576 | validação 0.003029 *melhor* | 2.9 min
+passo  10000 | treino 0.002524 | validação 0.003032 | 3.2 min
+passo  11000 | treino 0.002488 | validação 0.003019 *melhor* | 3.6 min
+passo  12000 | treino 0.002472 | validação 0.002964 *melhor* | 3.9 min
+passo  13000 | treino 0.002452 | validação 0.002952 *melhor* | 4.3 min
+passo  14000 | treino 0.002432 | validação 0.002956 | 4.6 min
+passo  15000 | treino 0.002380 | validação 0.002973 | 4.9 min
+passo  16000 | treino 0.002354 | validação 0.003012 | 5.3 min
+passo  17000 | treino 0.002329 | validação 0.002940 *melhor* | 5.6 min
+passo  18000 | treino 0.002340 | validação 0.002895 *melhor* | 5.9 min
+passo  19000 | treino 0.002315 | validação 0.002962 | 6.2 min
+passo  20000 | treino 0.002304 | validação 0.002911 | 6.6 min
+passo  21000 | treino 0.002295 | validação 0.002879 *melhor* | 6.9 min
+passo  22000 | treino 0.002273 | validação 0.002941 | 7.2 min
+passo  23000 | treino 0.002273 | validação 0.002945 | 7.5 min
+passo  24000 | treino 0.002252 | validação 0.002852 *melhor* | 7.9 min
+passo  25000 | treino 0.002263 | validação 0.002915 | 8.2 min
+passo  26000 | treino 0.002240 | validação 0.002896 | 8.5 min
+passo  27000 | treino 0.002245 | validação 0.002873 | 8.8 min
+passo  28000 | treino 0.002233 | validação 0.002878 | 9.2 min
+passo  29000 | treino 0.002232 | validação 0.002888 | 9.5 min
+passo  30000 | treino 0.002215 | validação 0.002907 | 9.8 min
+passo  31000 | treino 0.002207 | validação 0.002900 | 10.1 min
+passo  32000 | treino 0.002186 | validação 0.002888 | 10.5 min
+passo  33000 | treino 0.002161 | validação 0.002836 *melhor* | 10.8 min
+passo  34000 | treino 0.002194 | validação 0.002898 | 11.1 min
+passo  35000 | treino 0.002190 | validação 0.002923 | 11.5 min
+passo  36000 | treino 0.002168 | validação 0.002903 | 11.8 min
+passo  37000 | treino 0.002159 | validação 0.002890 | 12.1 min
+passo  38000 | treino 0.002158 | validação 0.002910 | 12.4 min
+passo  39000 | treino 0.002172 | validação 0.002953 | 12.8 min
+passo  40000 | treino 0.002167 | validação 0.002825 *melhor* | 13.1 min
+passo  41000 | treino 0.002135 | validação 0.002859 | 13.4 min
+passo  42000 | treino 0.002132 | validação 0.002840 | 13.7 min
+passo  43000 | treino 0.002141 | validação 0.002903 | 14.1 min
+passo  44000 | treino 0.002123 | validação 0.002884 | 14.4 min
+passo  45000 | treino 0.002105 | validação 0.002868 | 14.7 min
+passo  46000 | treino 0.002104 | validação 0.002827 | 15.0 min
+passo  47000 | treino 0.002103 | validação 0.002825 *melhor* | 15.4 min
+passo  48000 | treino 0.002103 | validação 0.002808 *melhor* | 15.7 min
+passo  49000 | treino 0.002134 | validação 0.002840 | 16.0 min
+passo  50000 | treino 0.002104 | validação 0.002877 | 16.4 min
+passo  51000 | treino 0.002086 | validação 0.002819 | 16.7 min
+passo  52000 | treino 0.002103 | validação 0.002890 | 17.0 min
+passo  53000 | treino 0.002096 | validação 0.002798 *melhor* | 17.3 min
+passo  54000 | treino 0.002101 | validação 0.002831 | 17.7 min
+passo  55000 | treino 0.002082 | validação 0.002808 | 18.1 min
+passo  56000 | treino 0.002092 | validação 0.002832 | 18.4 min
+passo  57000 | treino 0.002105 | validação 0.002845 | 18.8 min
+passo  58000 | treino 0.002093 | validação 0.002844 | 19.2 min
+passo  59000 | treino 0.002082 | validação 0.002883 | 19.5 min
+passo  60000 | treino 0.002082 | validação 0.002844 | 19.9 min
+Fim. Melhor validação: 0.002798. Checkpoints em checkpoints/gpu/, log em logs_gpu/train_log_unet.csv

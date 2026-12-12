@@ -1,0 +1,7 @@
+30 músicas de treino para os dicionários (de 86)
+NMF: 1040.7 s | KL voz 5.403e+06 -> 1.187e+06 | KL acomp. 8.565e+06 -> 1.456e+06
+Dicionários salvos em checkpoints/nmf_dicts.npz: W_v (512, 50), W_a (512, 100)
+
+real	17m26,257s
+user	29m51,102s
+sys	2m11,234s

@@ -133,3 +133,60 @@ de 3 min (~0,6 s na U-Net) e no venv limpo só com o checkpoint, `make_zip.sh`.
 
 **Tempos medidos (CPU de 16 núcleos):** U-Net, lote 16: 0,36 s/passo sozinha; 0,52 s (com skips)
 e 0,43 s (sem skips) com os dois treinos em paralelo, 8 threads cada.
+
+## 2026-12-12 · Conferência do MUSDB18 completo e do `prepare_data.py`
+
+O usuário pediu para extrair o `musdb18.zip` e rodar o `prepare_data.py`. Os dois passos já
+tinham sido feitos em 2026-12-11 (16:18–16:26), sem registro neste log. Em vez de refazer, conferi:
+- `data/musdb18/`: os 150 `.stem.mp4` + README presentes, com tamanho idêntico ao do zip.
+- `data/processed/`: 150 `.npz` (86 train, 14 valid, 50 test; 9,81 h de áudio), todos abrem,
+  sem NaN/inf, `mix == vocals + accomp`, e duração igual à do `index.csv`.
+Nada foi reprocessado.
+
+## 2026-12-12 · Troca para torch com CUDA (GPU)
+
+O notebook tem uma RTX 4050 Mobile (6 GB), que não estava em uso: o driver 580 estava instalado
+só para o kernel 6.17 e o sistema roda o 7.0.0-44. O usuário instalou o módulo do kernel com
+sudo e apagou o `musdb18.zip` para liberar espaço.
+- `.venv`: `torch`/`torchaudio` 2.11.0+cpu → 2.11.0+cu128 (mesma versão, só o build muda).
+  A primeira tentativa de `pip install` ficou sem espaço em disco no meio e deixou o ambiente
+  misturado (torchaudio cu128 + torch cpu); resolvido desinstalando o torch cpu e instalando o
+  cu128 com `--no-deps` (as bibliotecas `nvidia-*` já tinham sido instaladas). `pip check` limpo.
+- `pytest`: 42 de 42 passando com o torch novo (na CPU).
+- `train_unet.py` já escolhe `cuda` quando disponível; nenhuma mudança de código.
+
+## 2026-12-12 · Conferência do treino na GPU
+
+Com o módulo `nvidia` carregado, conferi o treino de verdade na RTX 4050 (driver 580.196.07):
+`torch.cuda.is_available()` = True, capacidade 8.9, cuDNN 9.19. Rodei `train_unet.py` por 200
+passos (lote 16, U-Net com skips) com saída numa pasta temporária, sem tocar em `checkpoints/`
+nem `results/`:
+- fp32: 0,031 s/passo (60 000 passos ≈ 31 min, sem contar a validação).
+- `--amp`: 0,019 s/passo (≈ 19 min); perda após 200 passos igual à do fp32 (0,00443).
+- Antes, na CPU: 2,13 s/passo (com skips) e 1,39 s/passo (sem skips), no log de `logs_full/`.
+Nenhuma mudança de código.
+
+## 2026-12-12 · Treino das duas variantes da U-Net na GPU (`--amp`)
+
+A pedido do usuário: `train_unet.py --amp` (com e sem skips), um depois do outro, saída em
+`checkpoints/gpu/` e `logs_gpu/` (CSVs, logs do terminal e `tempos.txt`). Configuração padrão de
+`configs/unet.yaml`, dados de `data/processed` (MUSDB18 completo, 86 treino / 14 validação).
+
+| Variante | Passos | Melhor validação (passo) | Tempo |
+|---|---|---|---|
+| com skips | 60 000 (limite; sem early stopping) | 0,002798 (53 000) | 19,9 min |
+| sem skips | 60 000 (limite; sem early stopping) | 0,003144 (53 000) | 18,0 min |
+
+Para comparação, os treinos da CPU de 2026-12-11 (`logs_full/`) pararam às 22:59 sem a linha
+"Fim" (interrompidos): com skips no passo 42 000 (melhor 0,002849 no 40 000), sem skips no
+56 000 (melhor 0,003126 no 53 000). Não há registro do motivo da interrupção.
+
+Também a pedido do usuário, os pesos da GPU viraram os oficiais: os quatro `.pt` da CPU foram
+movidos para `checkpoints/cpu/` e os da GPU copiados para `checkpoints/` (conferido com `cmp`).
+`separar.py` roda com eles. `results/train_log_*.csv` continuam sendo os da CPU (decisão pendente
+do grupo). `exemplo_separacao/` (Al James - Schoolboy Facination, teste) foi gerado com os pesos
+da CPU, antes da troca.
+Depois, também a pedido do usuário, as curvas de perda foram trocadas: `results/train_log_unet*.csv`
+da CPU foram movidos para `logs_full/` (fora do zip de entrega, junto com os logs do terminal da
+CPU) e os de `logs_gpu/` copiados para `results/` (conferido com `cmp`). As figuras ainda não
+foram geradas (`results/figures/` não existe).

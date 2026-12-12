@@ -1,0 +1,45 @@
+Variante: unet | parâmetros: 9,823,313 | dispositivo: cpu
+Treino: 86 músicas | validação: 14 músicas, 303 recortes fixos
+Tempo por passo: 2.126 s -> 60000 passos ≈ 35.4 h (sem contar a validação)
+passo   1000 | treino 0.004292 | validação 0.003495 *melhor* | 11.8 min
+passo   2000 | treino 0.003275 | validação 0.003354 *melhor* | 21.2 min
+passo   3000 | treino 0.003062 | validação 0.003230 *melhor* | 40.2 min
+passo   4000 | treino 0.002887 | validação 0.003168 *melhor* | 49.8 min
+passo   5000 | treino 0.002796 | validação 0.003132 *melhor* | 59.0 min
+passo   6000 | treino 0.002696 | validação 0.003169 | 67.5 min
+passo   7000 | treino 0.002674 | validação 0.003071 *melhor* | 76.4 min
+passo   8000 | treino 0.002575 | validação 0.003092 | 85.1 min
+passo   9000 | treino 0.002575 | validação 0.003086 | 94.4 min
+passo  10000 | treino 0.002526 | validação 0.003036 *melhor* | 103.4 min
+passo  11000 | treino 0.002487 | validação 0.003066 | 112.1 min
+passo  12000 | treino 0.002473 | validação 0.003002 *melhor* | 121.4 min
+passo  13000 | treino 0.002455 | validação 0.003048 | 129.9 min
+passo  14000 | treino 0.002437 | validação 0.002964 *melhor* | 138.9 min
+passo  15000 | treino 0.002386 | validação 0.003052 | 147.5 min
+passo  16000 | treino 0.002359 | validação 0.002944 *melhor* | 156.4 min
+passo  17000 | treino 0.002334 | validação 0.002950 | 165.6 min
+passo  18000 | treino 0.002345 | validação 0.002961 | 174.1 min
+passo  19000 | treino 0.002322 | validação 0.003014 | 183.1 min
+passo  20000 | treino 0.002314 | validação 0.002918 *melhor* | 191.8 min
+passo  21000 | treino 0.002302 | validação 0.002931 | 201.0 min
+passo  22000 | treino 0.002283 | validação 0.002949 | 210.1 min
+passo  23000 | treino 0.002281 | validação 0.002968 | 218.5 min
+passo  24000 | treino 0.002263 | validação 0.002910 *melhor* | 227.7 min
+passo  25000 | treino 0.002272 | validação 0.002922 | 236.3 min
+passo  26000 | treino 0.002251 | validação 0.002903 *melhor* | 245.1 min
+passo  27000 | treino 0.002256 | validação 0.002872 *melhor* | 254.1 min
+passo  28000 | treino 0.002242 | validação 0.002889 | 262.6 min
+passo  29000 | treino 0.002245 | validação 0.002888 | 271.7 min
+passo  30000 | treino 0.002225 | validação 0.002897 | 280.2 min
+passo  31000 | treino 0.002219 | validação 0.002893 | 289.0 min
+passo  32000 | treino 0.002197 | validação 0.002883 | 297.9 min
+passo  33000 | treino 0.002171 | validação 0.002884 | 306.4 min
+passo  34000 | treino 0.002205 | validação 0.002920 | 314.9 min
+passo  35000 | treino 0.002200 | validação 0.002893 | 323.4 min
+passo  36000 | treino 0.002179 | validação 0.002872 *melhor* | 332.1 min
+passo  37000 | treino 0.002171 | validação 0.002857 *melhor* | 340.4 min
+passo  38000 | treino 0.002168 | validação 0.002908 | 349.1 min
+passo  39000 | treino 0.002183 | validação 0.002920 | 357.6 min
+passo  40000 | treino 0.002176 | validação 0.002849 *melhor* | 366.3 min
+passo  41000 | treino 0.002145 | validação 0.002880 | 374.9 min
+passo  42000 | treino 0.002142 | validação 0.002874 | 383.5 min
