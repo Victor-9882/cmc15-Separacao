@@ -113,6 +113,12 @@ python scripts/make_figures.py                        # -> results/figures/*.pdf
   depois a saída é reduzida para 8192 Hz mono para a avaliação. Os nossos métodos veem só o
   áudio reduzido. A comparação é uma referência, **não** uma disputa justa. A entrada dele é a
   soma linear das fontes a 44,1 kHz (a mesma mixtura dos outros métodos, antes da redução).
+  Para caber na memória (6 GB de GPU), cada música é separada em trechos de 30 s com 2 s de
+  sobreposição e transição linear (`--chunk-seconds 0` usa a música inteira). Nas 14 músicas
+  testadas das duas formas, a diferença ficou 20–29 dB abaixo do sinal.
+- **Filtro do BSS Eval:** o museval usa um filtro de distorção de 512 amostras, pensado para
+  44,1 kHz. A 8192 Hz isso deixava SIR e SAR incoerentes (SDR > SIR), então `src/metrics.py`
+  usa 95 amostras (a mesma duração, 11,6 ms). O SDR não depende dessa escolha.
 
 ### 3.5 Tempos aproximados
 

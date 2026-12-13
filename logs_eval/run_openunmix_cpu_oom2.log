@@ -1,0 +1,6 @@
+50 músicas de teste | dispositivo: cpu | alvos: ['vocals', 'drums', 'bass', 'other']
+/bin/bash, linha 1: 50988 Morto                   .venv/bin/python -u scripts/run_openunmix.py --root data/musdb18 --device cpu
+
+real	3m41,362s
+user	20m43,673s
+sys	14m6,045s

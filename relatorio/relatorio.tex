@@ -1,0 +1,445 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Relatório do Exame de CMC-15 (ITA, 2026) -- template IEEE de conferência
+% (ieeeconf.cls, o mesmo do template da IEEE). Limite: 6 páginas.
+%
+% Compilar (nesta pasta):  latexmk -pdf relatorio.tex
+%   ou: pdflatex relatorio && bibtex relatorio && pdflatex relatorio && pdflatex relatorio
+%
+% Trechos em vermelho (\todo) são lacunas que o GRUPO precisa preencher:
+%   - a seção "Uso de IA Generativa" (o roteiro exige que não seja escrita por IA);
+%   - a discussão dos resultados e a conclusão (o roteiro pede que a análise não
+%     seja delegada à IA; o Plano.md, regra 0.5, idem);
+%   - nomes, número do grupo e os números finais.
+% Para a versão final, apague a definição de \todo ou deixe-a vazia e confira
+% que nenhum \todo sobrou: grep -n todo relatorio.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[letterpaper, 10 pt, conference]{ieeeconf}
+%\documentclass[a4paper, 10pt, conference]{ieeeconf}
+
+\IEEEoverridecommandlockouts
+\overrideIEEEmargins
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{mathptmx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}   % exigido por summary_table.tex (gerado por make_figures.py)
+\usepackage{xcolor}
+\usepackage{url}
+
+% ---------------------------------------------------------------------------
+% Pasta com as saídas de scripts/make_figures.py.
+% Resultados do MUSDB18 completo (evaluate.py + make_figures.py, 2026-12-12).
+% A prévia com os trechos de 7 s fica em ../results/smoke_7s.
+\newcommand{\resdir}{../results}
+% ---------------------------------------------------------------------------
+\graphicspath{{\resdir/figures/}}
+
+% Rótulos fixos do ieeeconf.cls em português (a classe ignora o babel).
+\usepackage{etoolbox}
+\makeatletter
+\def\fnum@table{TABELA~\thetable}
+\makeatother
+\patchcmd{\thebibliography}{References}{Referências}{}{}
+\patchcmd{\thebibliography}{References}{Referências}{}{}
+
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+\newcommand{\abs}[1]{\left|#1\right|}
+
+\title{\LARGE \bf
+Separação de Voz e Acompanhamento em Música com U-Net:\\
+Comparação com NMF Supervisionada e Máscara Ideal
+}
+
+\author{\todo{Nome Completo 1}, \todo{Nome Completo 2} e \todo{Nome Completo 3}% <-this % stops a space
+\thanks{Grupo \todo{X}, Projeto do Exame de CMC-15 (Inteligência Artificial),
+Instituto Tecnológico de Aeronáutica (ITA), 2026.}%
+}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+Este trabalho trata da separação de uma música em duas fontes, voz e
+acompanhamento, a partir de uma única mixtura mono. Seguindo Jansson
+\emph{et al.}, treinamos uma rede convolucional U-Net que recebe o
+espectrograma de magnitude da mixtura e estima uma máscara para a voz.
+Para situar o modelo, implementamos também uma fatoração em matrizes não
+negativas (NMF) supervisionada com divergência de Kullback-Leibler, a
+máscara de razão ideal (IRM) como oráculo e uma ablação da U-Net sem
+\emph{skip connections}, e usamos o Open-Unmix pré-treinado como referência
+do estado da arte. Os métodos são avaliados nas 50 músicas de teste do
+MUSDB18 com as métricas SDR, SIR e SAR do BSS Eval v4.
+\todo{Uma frase com o resultado principal, escrita pelo grupo a partir da Tabela~\ref{tab:resumo}.}
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{INTRODUÇÃO}
+
+Separar a voz do acompanhamento numa gravação musical é útil em
+aplicações como karaokê, transcrição de letra e melodia e remixagem.
+O problema é mal-posto: a partir de um único sinal $x$ queremos recuperar
+dois, $v$ (voz) e $a$ (acompanhamento), com $x = v + a$. É preciso,
+portanto, conhecimento prévio sobre como cada fonte costuma soar, e é aí
+que entra o aprendizado.
+
+A abordagem dominante trabalha no domínio tempo-frequência: calcula-se o
+espectrograma da mixtura, estima-se uma \emph{máscara} que diz, em cada
+ponto, que fração da energia pertence à voz, e volta-se ao domínio do
+tempo. Jansson \emph{et al.}~\cite{jansson2017} propuseram tratar o
+espectrograma como uma imagem e estimar essa máscara com uma U-Net
+\cite{ronneberger2015}, arquitetura criada para segmentação de imagens
+médicas. Este projeto reimplementa essa proposta e a compara com um
+método clássico (NMF supervisionada \cite{lee2001,smaragdis2007}), com um
+oráculo que indica o melhor resultado alcançável por máscaras (IRM) e com
+um modelo pré-treinado do estado da arte, o Open-Unmix \cite{stoter2019}.
+Uma ablação mede o papel das \emph{skip connections} da U-Net.
+
+\todo{Explicitar o que é novo em relação ao conteúdo de CMC-15 (técnicas e
+problema não vistos no curso), como pede o roteiro.}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{FUNDAMENTAÇÃO TEÓRICA}
+
+\subsection{Representação tempo-frequência}
+
+A transformada de Fourier de tempo curto (STFT) de um sinal discreto $x[n]$,
+com janela $w$ de $N$ amostras e salto de $H$ amostras, é
+\begin{equation}
+X(k,m) = \sum_{n} x[n]\, w[n - mH]\, e^{-j 2\pi k n / N},
+\label{eq:stft}
+\end{equation}
+em que $k$ indexa a frequência e $m$ o quadro (\emph{frame}). Como a STFT é
+linear, $X = V + A$. Usamos, como em \cite{jansson2017}, taxa de amostragem
+$f_s = 8192$~Hz, janela de Hann com $N = 1024$ e $H = 768$. Cada quadro cobre
+$N/f_s = 125$~ms, os quadros se sucedem a cada $H/f_s \approx 94$~ms e a
+resolução em frequência é $f_s/N = 8$~Hz. Há um compromisso inevitável:
+janelas mais longas melhoram a resolução em frequência e pioram a temporal.
+Além disso, a discretização é linear, enquanto a percepção de altura é
+logarítmica: o intervalo de um semitom vale $f(2^{1/12}-1) \approx 0{,}06 f$,
+de modo que bins de 8~Hz só separam semitons acima de cerca de 134~Hz, e
+nas frequências altas um semitom ocupa muitos bins. A taxa de 8192~Hz limita
+a banda a $f_s/2 = 4096$~Hz: harmônicos acima disso são descartados antes de
+qualquer separação.
+
+\subsection{Separação por mascaramento}
+
+Espectrogramas de música são esparsos: na maioria dos pontos
+tempo-frequência, uma das fontes domina. Por isso, uma boa aproximação da
+voz é obtida atenuando seletivamente a mixtura:
+\begin{equation}
+\hat{V}(k,m) = M(k,m)\,\abs{X(k,m)}\,e^{j\angle X(k,m)}, \qquad 0 \le M \le 1,
+\label{eq:mask}
+\end{equation}
+ou seja, a máscara $M$ só altera a magnitude e a fase da mixtura é
+reaproveitada. O sinal $\hat{v}$ vem da STFT inversa de $\hat{V}$, e o
+acompanhamento é estimado por $\hat{a} = x - \hat{v}$. Se as magnitudes
+verdadeiras fossem conhecidas, uma escolha natural seria a máscara de razão
+ideal (IRM),
+\begin{equation}
+M_{\mathrm{IRM}} = \frac{\abs{V}}{\abs{V} + \abs{A}}.
+\label{eq:irm}
+\end{equation}
+A IRM é um \emph{oráculo}: usa as fontes verdadeiras e serve de referência
+do desempenho alcançável por métodos que estimam uma máscara real e
+reaproveitam a fase da mixtura \cite{stoter2018}. Esse tipo de método tem
+um limite estrutural: quando voz e acompanhamento se cancelam parcialmente
+num ponto, $\abs{V} > \abs{X}$, e nenhuma máscara em $[0,1]$ recupera
+$\abs{V}$; além disso, a fase usada é sempre a da mixtura.
+
+\subsection{Fatoração em matrizes não negativas (NMF)}
+
+A NMF aproxima uma matriz não negativa $\mathbf{V} \in \mathbb{R}_+^{F\times N}$
+(aqui, um espectrograma de magnitude) por $\mathbf{W}\mathbf{H}$, com
+$\mathbf{W} \in \mathbb{R}_+^{F\times K}$ (dicionário: cada coluna é um
+espectro típico) e $\mathbf{H} \in \mathbb{R}_+^{K\times N}$ (ativações ao
+longo do tempo). Usamos a divergência de Kullback-Leibler generalizada,
+\begin{equation}
+D(\mathbf{V}\,\|\,\mathbf{WH}) = \sum_{f,n} \Big[ V_{fn} \log\frac{V_{fn}}{(WH)_{fn}} - V_{fn} + (WH)_{fn} \Big],
+\end{equation}
+minimizada pelas regras multiplicativas de Lee e Seung \cite{lee2001}
+($\odot$ e a divisão são elemento a elemento; $\mathbf{1}$ é uma matriz de uns):
+\begin{equation}
+\mathbf{H} \leftarrow \mathbf{H} \odot \frac{\mathbf{W}^\top (\mathbf{V} / \mathbf{WH})}{\mathbf{W}^\top \mathbf{1}},
+\qquad
+\mathbf{W} \leftarrow \mathbf{W} \odot \frac{(\mathbf{V} / \mathbf{WH})\,\mathbf{H}^\top}{\mathbf{1}\,\mathbf{H}^\top}.
+\label{eq:mu}
+\end{equation}
+Como cada atualização multiplica por fatores não negativos, $\mathbf{W}$ e
+$\mathbf{H}$ permanecem não negativas, e Lee e Seung provam que $D$ é não
+crescente sob \eqref{eq:mu}. Na separação supervisionada
+\cite{smaragdis2007}, aprende-se um dicionário $\mathbf{W}_v$ com
+espectrogramas só de voz e outro, $\mathbf{W}_a$, só de acompanhamento. Na
+mixtura, fixa-se $\mathbf{W} = [\mathbf{W}_v \;\, \mathbf{W}_a]$, estima-se apenas
+$\mathbf{H} = [\mathbf{H}_v;\, \mathbf{H}_a]$ e a máscara da voz é
+$M = \mathbf{W}_v\mathbf{H}_v / \mathbf{W}\mathbf{H}$. O modelo é linear e trata
+cada quadro de forma independente: não usa contexto temporal além dos
+espectros do dicionário.
+
+\subsection{U-Net}
+
+A U-Net \cite{ronneberger2015} é uma rede convolucional
+codificador-decodificador. O codificador aplica convoluções com passo 2, que
+reduzem a resolução pela metade e aumentam o número de canais, até um
+gargalo de baixa resolução que resume o contexto global. O decodificador
+aplica convoluções transpostas, que dobram a resolução até o tamanho da
+entrada. Ao passar pelo gargalo, detalhes finos se perdem; as \emph{skip
+connections} concatenam, a cada nível do decodificador, o mapa de
+características do codificador de mesma resolução, dando ao decodificador
+acesso direto a esses detalhes. Em espectrogramas, os detalhes finos são, por
+exemplo, os harmônicos da voz, o que motiva o uso da U-Net em
+\cite{jansson2017}. Lá, a rede $f(\cdot;\Theta)$ recebe $\abs{X}$, termina numa
+sigmoide e é treinada com a perda
+\begin{equation}
+\mathcal{L}(\Theta) = \big\| f(\abs{X};\Theta) \odot \abs{X} - \abs{V} \big\|_{1,1}.
+\label{eq:loss}
+\end{equation}
+
+\subsection{Métricas de avaliação}
+
+O BSS Eval \cite{vincent2006} decompõe a estimativa de uma fonte como
+$\hat{s} = s_{\mathrm{alvo}} + e_{\mathrm{interf}} + e_{\mathrm{artef}}$: a parte
+que corresponde à fonte verdadeira, a interferência das outras fontes e os
+artefatos. Daí vêm, em dB,
+\begin{equation}
+\begin{aligned}
+\mathrm{SDR} &= 10\log_{10}\frac{\|s_{\mathrm{alvo}}\|^2}{\|e_{\mathrm{interf}} + e_{\mathrm{artef}}\|^2}, \quad
+\mathrm{SIR} = 10\log_{10}\frac{\|s_{\mathrm{alvo}}\|^2}{\|e_{\mathrm{interf}}\|^2}, \\
+\mathrm{SAR} &= 10\log_{10}\frac{\|s_{\mathrm{alvo}} + e_{\mathrm{interf}}\|^2}{\|e_{\mathrm{artef}}\|^2}.
+\end{aligned}
+\end{equation}
+O SDR mede a qualidade global, o SIR o vazamento da outra fonte e o SAR os
+artefatos introduzidos pelo método. Valores maiores são melhores. Seguindo o
+BSS Eval v4 \cite{stoter2018}, as métricas são calculadas em janelas de 1~s;
+o valor de uma música é a mediana sobre as janelas (janelas em que a fonte é
+silenciosa são ignoradas) e o de um método, a mediana sobre as músicas.
+O BSS Eval v4 estima a parte $s_{\mathrm{alvo}}$ com um filtro de distorção
+invariante no tempo, de 512 amostras, valor pensado para 44,1~kHz
+(11,6~ms). Como avaliamos a 8192~Hz, usamos 95 amostras, a mesma duração: com
+512 amostras, o SDR saía maior que o SIR em quase todas as janelas, o que a
+decomposição acima não permite. O SDR não depende dessa escolha.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{IMPLEMENTAÇÃO}
+
+O código foi escrito em Python, com PyTorch puro para a U-Net e NumPy para a
+NMF. Todos os hiperparâmetros ficam num único arquivo de configuração, e as
+sementes aleatórias são fixas.
+
+\subsection{Dados e pré-processamento}
+
+Usamos o MUSDB18 \cite{rafii2017}: 150 músicas (cerca de 10~h), das quais 100
+para treino, divididas na partição oficial em 86 de treino e 14 de
+validação, e 50 de teste. De cada música usamos as faixas isoladas de voz e
+de acompanhamento, convertidas para mono (média dos canais) e reamostradas
+para 8192~Hz. A mixtura é a soma linear $x = v + a$, e não a mixtura
+distribuída no dataset, que não é exatamente essa soma por causa da
+compressão AAC.
+
+A STFT segue a Seção~II-A. Descartamos o bin de Nyquist, o que deixa 512
+bins de frequência, divisível por $2^6$, como exige a U-Net de seis níveis.
+A rede vê recortes de 128 quadros ($127 \times 768 = 97\,536$ amostras,
+cerca de 12~s). No treino, cada exemplo sorteia uma música e uma posição
+(2000 exemplos por época) e aplica um ganho aleatório entre $-3$ e $+3$~dB a
+cada fonte antes de somá-las (aumento de dados). Na validação, as posições
+são fixas, para que a perda seja comparável entre avaliações. Cada recorte é
+normalizado pelo seu máximo, $s = \max\abs{X}$; a entrada da rede é
+$\abs{X}/s$ e o alvo, $\abs{V}/s$.
+
+\subsection{U-Net}
+
+A arquitetura segue \cite{jansson2017} (Tabela~\ref{tab:unet}). Cada bloco do
+codificador é uma convolução $5\times5$ com passo 2, \emph{batch
+normalization} e LeakyReLU (inclinação 0,2). Cada bloco do decodificador é
+uma convolução transposta $5\times5$ com passo 2, \emph{batch normalization},
+ReLU e, nos três primeiros, \emph{dropout} de 50\%. O último bloco não tem
+normalização e termina numa sigmoide, que produz a máscara. Com \emph{skip
+connections}, a saída de cada bloco do decodificador é concatenada no eixo
+dos canais com a do codificador de mesmo tamanho. Na ablação, essas
+concatenações são removidas e o resto fica idêntico. A rede tem 9,82~M de
+parâmetros com \emph{skips} e 8,73~M sem.
+
+\begin{table}[t]
+\caption{Arquitetura da U-Net: canais e tamanho (frequência $\times$ tempo) da saída de cada bloco para uma entrada $1 \times 512 \times 128$. Com \emph{skips}, a entrada de $d_{i+1}$ é $d_i \oplus e_{6-i}$.}
+\label{tab:unet}
+\centering
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrr@{\hspace{14pt}}lrr}
+\toprule
+\multicolumn{3}{c}{Codificador} & \multicolumn{3}{c}{Decodificador} \\
+\cmidrule(lr){1-3} \cmidrule(lr){4-6}
+Bloco & Canais & Saída & Bloco & Canais & Saída \\
+\midrule
+$e_1$ & 16  & $256\times64$ & $d_1$ & 256 & $16\times4$ \\
+$e_2$ & 32  & $128\times32$ & $d_2$ & 128 & $32\times8$ \\
+$e_3$ & 64  & $64\times16$  & $d_3$ & 64  & $64\times16$ \\
+$e_4$ & 128 & $32\times8$   & $d_4$ & 32  & $128\times32$ \\
+$e_5$ & 256 & $16\times4$   & $d_5$ & 16  & $256\times64$ \\
+$e_6$ & 512 & $8\times2$    & $d_6$ & 1   & $512\times128$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Treino}
+
+A perda é a \eqref{eq:loss} sobre os recortes normalizados, minimizada com
+Adam \cite{kingma2015} (taxa de aprendizado $10^{-4}$, lote de 16). A cada
+1000 passos calculamos a perda de validação, guardamos o modelo com a menor
+perda e paramos se ela não melhorar em 10 avaliações seguidas, com limite
+de 60\,000 passos. O artigo original não informa taxa de aprendizado, lote
+nem número de passos; esses valores são escolha nossa. As duas variantes
+foram treinadas numa GPU NVIDIA RTX 4050 de notebook (6~GB) com precisão
+mista, em cerca de 20 e 18 minutos (com e sem \emph{skips}).
+
+\subsection{Inferência numa música inteira}
+
+Calcula-se a STFT da música inteira, completa-se com zeros até um múltiplo
+de 128 quadros e a rede processa blocos de 128 quadros, cada um normalizado
+pelo próprio máximo. As máscaras dos blocos são concatenadas (opcionalmente
+com 50\% de sobreposição e média nas regiões sobrepostas), aplicadas como em
+\eqref{eq:mask} e a ISTFT devolve um sinal do mesmo comprimento da entrada.
+Um programa de linha de comando separa qualquer arquivo de áudio usando só o
+modelo treinado; numa CPU, uma música de 3~min leva cerca de 1~s.
+
+\subsection{Métodos de comparação}
+
+\emph{NMF supervisionada.} Implementada do zero com \eqref{eq:mu}. Os
+dicionários têm $K_v = 50$ e $K_a = 100$ componentes, aprendidos em 200
+iterações sobre 2000 quadros sorteados de cada uma de 30 músicas de treino.
+Após cada atualização, as colunas de $\mathbf{W}$ são normalizadas para soma
+1, com a compensação correspondente em $\mathbf{H}$ (o produto não muda). Na
+separação, $\mathbf{H}$ é estimada em 100 iterações.
+
+\emph{IRM.} Calculada por \eqref{eq:irm} a partir das fontes verdadeiras.
+
+\emph{Open-Unmix.} Usamos o modelo pré-treinado \texttt{umxhq}
+\cite{stoter2019} apenas para inferência. Ele recebe a soma linear das fontes
+a 44,1~kHz e em estéreo; a voz estimada é usada diretamente e as outras três
+fontes estimadas são somadas para formar o acompanhamento. As saídas são
+então convertidas para mono a 8192~Hz. Para caber nos 6~GB da GPU, cada
+música é processada em trechos de 30~s com 2~s de sobreposição e transição
+linear; nas 14 músicas em que comparamos, a diferença para o processamento
+da música inteira ficou de 20 a 29~dB abaixo do sinal. Como esse modelo vê o áudio em
+resolução cheia, a comparação é uma referência, e não uma disputa em
+igualdade de condições.
+
+\subsection{Verificação e divisão do trabalho}
+
+A implementação é coberta por 42 testes automatizados. Entre eles: a ida e
+volta STFT--ISTFT recupera o sinal; um seno de 440~Hz tem pico no bin
+$440/8 = 55$; a divergência KL é não crescente ao longo das iterações da NMF,
+como prevê a teoria; $\mathbf{W}$ e $\mathbf{H}$ permanecem não negativas; e
+uma matriz sintética $\mathbf{W}\mathbf{H}$ é reconstruída com erro pequeno. Como
+teste de sanidade, a U-Net foi treinada num único recorte: a perda caiu a
+$5{,}2\times10^{-4}$, próxima do piso de $3{,}8\times10^{-4}$ imposto pelos
+bins em que $\abs{V} > \abs{X}$ (cerca de 9\% dos bins naquele recorte).
+
+Foram implementados pelo grupo: o \emph{dataset} com recortes e aumento de
+dados, a NMF e a separação supervisionada, a IRM, a U-Net com e sem
+\emph{skips}, o laço de treino, a inferência em blocos e a agregação das
+métricas. Vêm de bibliotecas: a STFT (\texttt{torch.stft}), a leitura e
+reamostragem de áudio (\texttt{musdb}, \texttt{soundfile},
+\texttt{librosa}), o cálculo do BSS Eval (\texttt{museval}) e o Open-Unmix
+(modelo e pesos).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{RESULTADOS E DISCUSSÃO}
+
+\subsection{Protocolo}
+
+Os cinco métodos foram avaliados nas 50 músicas de teste (nenhuma teve a voz
+silenciosa em todas as janelas), com as métricas da
+Seção~II-E calculadas a 8192~Hz em mono. A Tabela~\ref{tab:resumo} traz a
+mediana sobre as músicas; a Fig.~\ref{fig:boxplot} mostra a distribuição do
+SDR da voz por música.
+
+% Tabela gerada por scripts/make_figures.py (não editar à mão; regerar).
+\input{\resdir/summary_table.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{boxplot_sdr_voz}
+\caption{SDR da voz por método nas músicas de teste; cada ponto é uma música
+(mediana das janelas de 1~s).}
+\label{fig:boxplot}
+\end{figure}
+
+\subsection{Treino da U-Net}
+
+A Fig.~\ref{fig:perdas} mostra as perdas de treino e validação das duas
+variantes. No treino completo, nenhuma das duas acionou a parada
+antecipada: ambas foram até 60\,000 passos, com a menor perda de validação
+no passo 53\,000, de $2{,}80\times10^{-3}$ com \emph{skips} e
+$3{,}14\times10^{-3}$ sem. A perda de treino final foi
+$2{,}08\times10^{-3}$ e $2{,}61\times10^{-3}$, respectivamente.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{curvas_perda}
+\caption{Perda L1 de treino (tracejada) e de validação (contínua) da U-Net com
+e sem \emph{skip connections}; o círculo marca a menor perda de validação.}
+\label{fig:perdas}
+\end{figure}
+
+\subsection{Exemplo qualitativo}
+
+As Figs.~\ref{fig:espec} e \ref{fig:mascaras} mostram um mesmo trecho de 12~s
+da música de teste \emph{BKS -- Bulldozer} (a partir de 276~s): os espectrogramas da mixtura, da voz verdadeira e das vozes
+estimadas pela U-Net e pela NMF, e as máscaras da voz produzidas pela IRM,
+pela U-Net e pela NMF.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{espectrogramas}
+\caption{Espectrogramas (dB) de um trecho de teste: mixtura, voz verdadeira e
+vozes estimadas pela U-Net e pela NMF.}
+\label{fig:espec}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{mascaras}
+\caption{Máscaras da voz no mesmo trecho da Fig.~\ref{fig:espec}: IRM
+(oráculo), U-Net e NMF.}
+\label{fig:mascaras}
+\end{figure}
+
+\subsection{Discussão}
+
+\todo{A escrever pelo grupo, com os números finais. Pontos previstos no plano
+e perguntas de \texttt{notas\_para\_o\_grupo.md}: (i) a IRM como teto dos
+métodos que reaproveitam a fase, e a relação com o piso do teste de
+\emph{overfit}; (ii) U-Net $\times$ NMF; (iii) efeito das \emph{skip
+connections} (perdas e métricas); (iv) SIR $\times$ SAR de cada método; (v)
+SDR do acompanhamento $\times$ da voz; (vi) o que se perde a 8192~Hz; (vii) a
+ressalva sobre o Open-Unmix; (viii) o que se ouve nos exemplos de áudio (\texttt{results/audio\_examples}); (ix) as músicas atípicas da Fig.~\ref{fig:boxplot}.}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{USO DE IA GENERATIVA}
+
+% O roteiro exige que ESTA SEÇÃO NÃO SEJA ESCRITA POR IA. Insumo factual:
+% ../AI_USAGE_LOG.md. O roteiro pede: qual modelo foi usado e
+% como (ideias, código, testes, execução, análise), o que foi gerado, o que foi
+% corrigido ou rejeitado, como o núcleo do código foi verificado e
+% compreendido, e que o texto do relatório foi revisado pelo grupo
+% (incluindo o fato de que o rascunho deste relatório foi gerado por IA).
+\todo{Seção a ser escrita pelo grupo, sem IA, a partir de \texttt{AI\_USAGE\_LOG.md}.}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{CONCLUSÃO}
+
+\todo{A escrever pelo grupo depois da análise dos resultados.}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,48 @@
+50 músicas em data/processed/test
+irm: 0 estimativas novas (0 s)
+nmf: 0 estimativas novas (0 s)
+unet: 0 estimativas novas (0 s)
+unet_noskip: 0 estimativas novas (0 s)
+openunmix: 0 estimativas novas (0 s)
+museval: 250 avaliações com 4 processos...
+  25/250 (11 s)
+  50/250 (21 s)
+  75/250 (31 s)
+  100/250 (40 s)
+  125/250 (50 s)
+  150/250 (59 s)
+  175/250 (69 s)
+  200/250 (77 s)
+  225/250 (87 s)
+  250/250 (95 s)
+
+Mediana sobre as músicas:
+método       fonte       SDR     SIR     SAR  n
+irm          vocals     8.68   19.92    8.92  50
+irm          accomp    15.34   21.36   16.34  50
+nmf          vocals     2.07    4.41    1.74  50
+nmf          accomp     7.96    9.39   12.96  50
+unet         vocals     3.92   12.26    3.95  50
+unet         accomp    10.58   16.25   12.44  50
+unet_noskip  vocals     2.91   10.98    2.85  50
+unet_noskip  accomp     9.29   13.05   12.84  50
+openunmix    vocals     6.57   16.34    7.11  50
+openunmix    accomp    13.44   20.57   14.44  50
+
+Verificações de sanidade (mediana do SDR sobre as músicas). Só fatos; interpretar é do grupo.
+
+[vocals] IRM (8.68 dB) > melhor método que reaproveita a fase (unet, 3.92 dB)? True
+[accomp] IRM (15.34 dB) > melhor método que reaproveita a fase (unet, 10.58 dB)? True
+[vocals] U-Net (3.92) > NMF (2.07)? True
+[accomp] U-Net (10.58) > NMF (7.96)? True
+[irm] SDR acompanhamento (15.34) > SDR voz (8.68)? True
+[nmf] SDR acompanhamento (7.96) > SDR voz (2.07)? True
+[unet] SDR acompanhamento (10.58) > SDR voz (3.92)? True
+[unet_noskip] SDR acompanhamento (9.29) > SDR voz (2.91)? True
+[openunmix] SDR acompanhamento (13.44) > SDR voz (6.57)? True
+
+CSVs em results/ | exemplos em results/audio_examples/ | total 96 s
+
+real	1m37,506s
+user	4m44,234s
+sys	1m37,115s

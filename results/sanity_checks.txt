@@ -1,0 +1,11 @@
+Verificações de sanidade (mediana do SDR sobre as músicas). Só fatos; interpretar é do grupo.
+
+[vocals] IRM (8.68 dB) > melhor método que reaproveita a fase (unet, 3.92 dB)? True
+[accomp] IRM (15.34 dB) > melhor método que reaproveita a fase (unet, 10.58 dB)? True
+[vocals] U-Net (3.92) > NMF (2.07)? True
+[accomp] U-Net (10.58) > NMF (7.96)? True
+[irm] SDR acompanhamento (15.34) > SDR voz (8.68)? True
+[nmf] SDR acompanhamento (7.96) > SDR voz (2.07)? True
+[unet] SDR acompanhamento (10.58) > SDR voz (3.92)? True
+[unet_noskip] SDR acompanhamento (9.29) > SDR voz (2.91)? True
+[openunmix] SDR acompanhamento (13.44) > SDR voz (6.57)? True

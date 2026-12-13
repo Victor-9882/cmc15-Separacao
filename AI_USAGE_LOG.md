@@ -190,3 +190,47 @@ Depois, também a pedido do usuário, as curvas de perda foram trocadas: `result
 da CPU foram movidos para `logs_full/` (fora do zip de entrega, junto com os logs do terminal da
 CPU) e os de `logs_gpu/` copiados para `results/` (conferido com `cmp`). As figuras ainda não
 foram geradas (`results/figures/` não existe).
+
+## 2026-12-12 · Rascunho do relatório (LaTeX, template IEEE)
+
+A pedido do usuário, o Claude (Opus 5.5, Claude Code) escreveu um rascunho do relatório em
+`../relatorio/relatorio.tex` (com `ieeeconf.cls`, `IEEEtran.bst` e `refs.bib` copiados/criados ali;
+`../ieeeconf/root.tex` não foi alterado). Compila com `latexmk -pdf` em 4 páginas (limite: 6).
+- Escrito pela IA: resumo (sem resultado), introdução, fundamentação teórica (STFT, mascaramento,
+  IRM, NMF-KL, U-Net, BSS Eval), implementação, protocolo de avaliação, descrição factual das
+  curvas de treino (números de `logs_gpu/`) e legendas.
+- **Não** escrito, deixado como `\todo` em vermelho: seção "Uso de IA Generativa" (roteiro),
+  discussão dos resultados e conclusão (roteiro + regra 0.5), nomes, número do grupo, frase de
+  resultado do resumo e a novidade em relação ao curso.
+- Figuras e tabela: as únicas já geradas são as da prévia de 7 s (`results/smoke_7s/`); o macro
+  `\resdir` aponta para lá e as legendas estão marcadas. `evaluate.py` e `make_figures.py` ainda
+  não rodaram no MUSDB18 completo (o Open-Unmix tem 10 de 50 estimativas).
+- Referências bibliográficas sem páginas onde a IA não tinha certeza; conferir antes de entregar.
+
+## 2026-12-12 · Avaliação completa e correção do filtro do BSS Eval
+
+A pedido do usuário: `run_openunmix.py`, `evaluate.py` e `make_figures.py` no MUSDB18 completo.
+- Open-Unmix: na GPU (6 GB) estourou a memória numa música inteira; passou para a CPU (mesmo
+  método). Uma rodada na CPU foi morta pelo kernel por falta de RAM enquanto um teste do Claude
+  rodava junto; retomada sozinha (o script pula as músicas prontas). Logs em `logs_eval/`.
+- `evaluate.py` (IRM, NMF, U-Nets) revelou SIR/SAR incoerentes (SDR > SIR em ~95% das janelas).
+  O Claude diagnosticou: filtro de distorção de 512 amostras (pensado para 44,1 kHz) a 8192 Hz.
+  Testado numa música: com 95 amostras (mesma duração) ou com v3, SIR/SAR coerentes; SDR idêntico.
+- Mudança em `src/metrics.py` (aprovada pelo usuário): `bss_eval` do museval chamado como no
+  `museval.evaluate(mode="v4")`, mas com `filters_len = round(512 * SR / 44100)` = 95; nova
+  função `filter_len_for`. Cache de métricas recalculado. `pytest`: 42 de 42.
+- Open-Unmix (aprovado pelo usuário): a música inteira não coube nem na GPU nem na RAM livre;
+  `scripts/run_openunmix.py` ganhou `separate_in_chunks` (trechos de 30 s, 2 s de sobreposição,
+  rampas lineares complementares; `--chunk-seconds 0` = música inteira). Costura conferida com um
+  separador identidade (erro ~2e-7). As 50 músicas reprocessadas na GPU em 4 min 45 s; as 14
+  antigas (música inteira) arquivadas em `logs_eval/openunmix_musica_inteira/` (diferença
+  20–29 dB abaixo do sinal).
+- `evaluate.py` (5 métodos, 4 processos, 1 min 37 s) e `make_figures.py`: CSVs, `summary_table.tex`,
+  `sanity_checks.txt`, `audio_examples/` e as 4 figuras em `results/`. SDR idêntico ao da rodada
+  com o filtro antigo. README atualizado (trechos do Open-Unmix e filtro do BSS Eval).
+- Relatório: `\resdir` passou a apontar para `results/`; o Claude acrescentou à seção de métricas
+  a adaptação do filtro, à de métodos o processamento em trechos e ao exemplo qualitativo o nome
+  do trecho. Discussão, conclusão e uso de IA continuam a cargo do grupo.
+- A pedido do usuário, a pasta do relatório foi movida de `Exame/relatorio/` para
+  `relatorio/` dentro do repositório (`\resdir` = `../results`) e entrou no commit; as 14
+  estimativas antigas do Open-Unmix ficaram fora do Git (`.gitignore`).

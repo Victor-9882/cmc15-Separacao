@@ -1,0 +1,11 @@
+method,source,SDR,SIR,SAR,n_tracks
+irm,vocals,8.678,19.920,8.917,50
+irm,accomp,15.344,21.357,16.341,50
+nmf,vocals,2.066,4.411,1.744,50
+nmf,accomp,7.960,9.387,12.956,50
+unet,vocals,3.921,12.264,3.945,50
+unet,accomp,10.583,16.245,12.437,50
+unet_noskip,vocals,2.915,10.985,2.847,50
+unet_noskip,accomp,9.286,13.048,12.837,50
+openunmix,vocals,6.572,16.340,7.112,50
+openunmix,accomp,13.443,20.568,14.440,50

@@ -1,0 +1,20 @@
+% Gerado por scripts/make_figures.py. Requer \usepackage{booktabs}.
+\begin{table}[t]
+\centering
+\caption{Mediana sobre as músicas de teste das métricas BSS Eval v4 (dB).}
+\label{tab:resumo}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Voz} & \multicolumn{3}{c}{Acompanhamento} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+Método & SDR & SIR & SAR & SDR & SIR & SAR \\
+\midrule
+IRM (oráculo) & 8.68 & 19.92 & 8.92 & 15.34 & 21.36 & 16.34 \\
+Open-Unmix (\texttt{umxhq}) & 6.57 & 16.34 & 7.11 & 13.44 & 20.57 & 14.44 \\
+U-Net & 3.92 & 12.26 & 3.95 & 10.58 & 16.25 & 12.44 \\
+U-Net sem skips & 2.91 & 10.98 & 2.85 & 9.29 & 13.05 & 12.84 \\
+NMF supervisionada & 2.07 & 4.41 & 1.74 & 7.96 & 9.39 & 12.96 \\
+\bottomrule
+\end{tabular}
+\end{table}

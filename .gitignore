@@ -25,3 +25,15 @@ results/smoke_7s/
 # Saídas locais
 saida_separacao/
 grupo*_exame.zip
+
+# Estimativas antigas do Open-Unmix (música inteira), só para registro local (205 MB)
+logs_eval/openunmix_musica_inteira/
+
+# Auxiliares do LaTeX (relatorio/)
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.bbl
+relatorio/*.blg
+relatorio/*.fls
+relatorio/*.fdb_latexmk
+relatorio/*.out

@@ -31,3 +31,29 @@ Nada aqui é texto pronto para o relatório.
 - A entrada do Open-Unmix é a soma linear das fontes (não a mixtura "master" com AAC). Vale citar?
 - Músicas com voz silenciosa em todas as janelas dão SDR = NaN para a voz e ficam fora da
   mediana (coluna `n_tracks` de `metrics_summary.csv`). Nos trechos de 7 s isso não aconteceu.
+
+## Avaliação no MUSDB18 completo: filtro do BSS Eval
+
+- Fato: com o filtro padrão do museval (512 amostras), nas músicas inteiras a 8192 Hz o SDR
+  saía maior que o SIR em ~95% das janelas (IRM, voz: SDR 9,3, SIR −7,4, SAR 0,7 dB numa
+  música). Pela definição, SDR ≤ SIR quando interferência e artefatos são ortogonais.
+  Nos trechos de 7 s isso não aparecia.
+- Mudança (aprovada pelo usuário em 2026-12-12): filtro de 95 amostras (= 512 × 8192/44100,
+  a mesma duração de 11,6 ms do padrão a 44,1 kHz). O SDR não muda; SIR e SAR ficam coerentes
+  (mesma música: SIR 16,6, SAR 10,1). Com v3 (filtros por janela) também ficam coerentes.
+- Pergunta: por que o filtro longo, calculado uma vez para a música inteira (v4), quebra a
+  ortogonalidade dentro de cada janela? Vale uma frase no relatório sobre essa adaptação?
+
+## Avaliação completa (2026-12-12): observações a verificar
+
+- Open-Unmix processado em trechos de 30 s (ver README). Nas 14 músicas processadas também
+  inteiras (guardadas em `logs_eval/openunmix_musica_inteira/`), a diferença entre as duas
+  versões ficou 20–29 dB abaixo do sinal. Vale citar?
+- Com o filtro de 95 amostras, 22 das 500 linhas de `metrics_per_track.csv` têm mediana do SDR
+  maior que a do SIR (por mais de 0,5 dB). As medianas vêm de janelas diferentes; conferir se
+  isso explica.
+- Fig. de máscaras (`results/figures/mascaras.pdf`, BKS - Bulldozer, 276–288 s): a máscara da
+  U-Net fica perto de 1 numa faixa estreita no topo (~4 kHz), em todo o trecho. Pergunta: o
+  que a U-Net aprendeu ali? Ela aparece nos outros exemplos?
+- Boxplot: há músicas muito abaixo das outras (até −65 dB na NMF, ~−27 dB em U-Net e
+  Open-Unmix). Quais são, e o que elas têm em comum? A escala do eixo fica achatada por causa delas.

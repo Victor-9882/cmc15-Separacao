@@ -1,0 +1,10 @@
+50 músicas de teste | dispositivo: cpu | alvos: ['vocals', 'drums', 'bass', 'other']
+   11/50 Cristina Vane - So Easy (140.2 s)
+   12/50 Detsky Sad - Walkie Talkie (450.8 s)
+   13/50 Enda Reilly - Cur An Long Ag Seol (120.1 s)
+   14/50 Forkupines - Semantics (522.6 s)
+/bin/bash, linha 1: 30452 Morto                   .venv/bin/python -u scripts/run_openunmix.py --root data/musdb18 --device cpu
+
+real	27m52,956s
+user	153m13,667s
+sys	40m38,262s
