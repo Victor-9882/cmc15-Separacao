@@ -35,7 +35,7 @@
 % Pasta com as saídas de scripts/make_figures.py.
 % Resultados do MUSDB18 completo (evaluate.py + make_figures.py, 2026-12-12).
 % A prévia com os trechos de 7 s fica em ../results/smoke_7s.
-\newcommand{\resdir}{../results}
+\newcommand{\resdir}{results}
 % ---------------------------------------------------------------------------
 \graphicspath{{\resdir/figures/}}
 
@@ -55,7 +55,7 @@ Separação de Voz e Acompanhamento em Música com U-Net:\\
 Comparação com NMF Supervisionada e Máscara Ideal
 }
 
-\author{\todo{Nome Completo 1}, \todo{Nome Completo 2} e \todo{Nome Completo 3}% <-this % stops a space
+\author{Danilo Cunha, Victor Alves e Yuri Barros % <-this % stops a space
 \thanks{Grupo \todo{X}, Projeto do Exame de CMC-15 (Inteligência Artificial),
 Instituto Tecnológico de Aeronáutica (ITA), 2026.}%
 }
@@ -414,13 +414,31 @@ vozes estimadas pela U-Net e pela NMF.}
 
 \subsection{Discussão}
 
-\todo{A escrever pelo grupo, com os números finais. Pontos previstos no plano
-e perguntas de \texttt{notas\_para\_o\_grupo.md}: (i) a IRM como teto dos
-métodos que reaproveitam a fase, e a relação com o piso do teste de
-\emph{overfit}; (ii) U-Net $\times$ NMF; (iii) efeito das \emph{skip
-connections} (perdas e métricas); (iv) SIR $\times$ SAR de cada método; (v)
-SDR do acompanhamento $\times$ da voz; (vi) o que se perde a 8192~Hz; (vii) a
-ressalva sobre o Open-Unmix; (viii) o que se ouve nos exemplos de áudio (\texttt{results/audio\_examples}); (ix) as músicas atípicas da Fig.~\ref{fig:boxplot}.}
+%\todo{A escrever pelo grupo, com os números finais. Pontos previstos no plano
+%e perguntas de \texttt{notas\_para\_o\_grupo.md}: (i) a IRM como teto dos
+%métodos que reaproveitam a fase, e a relação com o piso do teste de
+%\emph{overfit}; (ii) U-Net $\times$ NMF; (iii) efeito das \emph{skip
+%connections} (perdas e métricas); (iv) SIR $\times$ SAR de cada método; (v)
+%SDR do acompanhamento $\times$ da voz; (vi) o que se perde a 8192~Hz; (vii) a
+%ressalva sobre o Open-Unmix; (viii) o que se ouve nos exemplos de áudio (\texttt{results/audio\_examples}); (ix) as músicas atípicas da Fig.~\ref{fig:boxplot}.}
+
+Observa-se pela Tabela~II e pela Fig.~\ref{fig:mascaras} que o método oráculo IRM apresenta desempenho superior aos demais, atuando como um teto para as abordagens baseadas em mascaramento. No entanto, mesmo utilizando as fontes reais, ele não atinge qualidade perfeita por limitar a máscara ao intervalo $[0, 1]$ e reaproveitar a fase da mistura. Além disso, nos pontos em que voz e acompanhamento se cancelam parcialmente, tem-se $|V| > |X|$ e nenhuma máscara nesse intervalo consegue recuperar a magnitude da voz, sendo esse o mesmo motivo que explica o piso de erro observado no teste de \textit{overfit} em um único recorte (Seção~III-F).
+
+A Tabela ~II mostra que a U-Net supera a NMF em todas as métricas de qualidade de aúdio. Essa melhor performance pode ser observada nas figuras~\ref{fig:espec} e~\ref{fig:mascaras}, em que percebe-se melhor compatibilidade da U-Net em relação à voz real do aúdio. A tabela também mostra que a eliminação das skip connections piora a menor perda de validação, o que vai de encontro ao esperado pois sem conexões diretas entre codificador e decodificador detalhes finos se perdem ao longo da rede.
+Além disso, ela também mostra que para todos os métodos locais o SIR da voz é bem superior ao SAR, mostrando que os modelos conseguem suprimir bem o vazamento dos instrumentos (SIR alto), mas a atenuação brusca por mascaramento introduz distorções e "ruído musical" na voz reconstruída (SAR mais baixo).
+
+A Tabela ~II também mostra que o SDR do acompanhamento é consistentemente maior que o da voz em todos os métodos. Isso concorda com o esperado teoricamente, pois os instrumentos concentram a maior parte da energia da música, fazendo com que os erros residuais na máscara têm impacto relativo pequeno no acompanhamento ($\hat{a} = x - \hat{v}$), mas degradam bastante a voz. 
+
+Ademais, há perda de clareza da voz por meio do corte de frequência causado pela limitação em $4096$~Hz: a taxa de amostragem em $8192$~Hz causa um corte em frequências maiores, fenômeno que prejudica principalmente a voz, pois os instrumentos nas músicas usadas como base para o teste são mais focados em tons graves e médios, enquanto o corte elimina harmônicos agudos importantes na voz. Por essa mesma razão, o método Open-Unmix apresenta melhores métricas em SDR, SIR e SAR em relação à U-Net e à NMF nos testes, uma vez que recebe o áudio em $44{,}1$~kHz estéreo e só é convertido para $8192$~Hz mono na etapa de avaliação, não consistindo em uma comparação em igualdade de condições.
+
+Ao analisar os aúdios gerados por esses métodos, percebeu-se a tendência a presença de uma voz, por mais que consideravelmente abafada, no aúdio que visa separar os instrumentos. Além disso, o aúdio responsável pela voz teve relativo êxito em separá-la, sendo acompanhada apenas por pequenos sons metálicos. Isso pode ser entendido com a ideia de que como caracterizar a voz é algo muito complexo devido ao grande número de frequências dadas no canto o modelo apenas conseguiu retirar totalmente as frequências previsíveis dos instrumentos, o que causa um residual no audio dos instrumentos.
+
+Ao analisar os áudios gerados por esses métodos (sobretudo na U-Net), percebeu-se a tendência à presença de uma voz, ainda que consideravelmente abafada, no áudio que visa separar os instrumentos. Além disso, o áudio responsável pela voz teve relativo êxito em separá-la, sendo acompanhado apenas por pequenos sons metálicos. Isso pode ser entendido com a ideia de, como a voz apresenta variações rápidas de frequência e harmônicos que se sobrepõem aos instrumentos, a máscara atenua parte da energia vocal para evitar vazamento instrumental (gerando leves artefatos metálicos) e, como o acompanhamento é obtido por subtração ($\hat{a} = x - \hat{v}$), essa fração não capturada permanece como um resíduo no áudio dos instrumentos.
+
+Por fim, no boxplot da Fig.~\ref{fig:boxplot}, algumas músicas aparecem como pontos isolados muito abaixo de 0 dB. Isso acontece em faixas onde a voz tem energia muito baixa ou trechos muito curtos ativos, fazendo com que qualquer vazamento instrumental residual supere a energia da voz verdadeira na razão do SDR.
+
+
+    
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{USO DE IA GENERATIVA}
