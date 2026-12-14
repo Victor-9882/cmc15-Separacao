@@ -33,6 +33,14 @@ pip install torch==2.11.0 torchaudio==2.11.0 --index-url https://download.pytorc
 pip install -r requirements.txt
 ```
 
+**Máquina com GPU NVIDIA (para treinar):** o mesmo par de versões, no build CUDA 12.8 (usado
+nos treinos oficiais, numa RTX 4050 Laptop de 6 GB):
+
+```bash
+pip install torch==2.11.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+pip install -r requirements.txt
+```
+
 Testes (a partir da raiz): `pytest` (42 testes, ~2 s).
 
 ---
@@ -49,6 +57,13 @@ python separar.py musica.wav --metodo nmf
   é convertido para mono e reamostrado para 8192 Hz.
 - Grava `voz.wav` e `acompanhamento.wav` (8192 Hz, mono) na pasta de saída (padrão: `saida_separacao/`).
 - Usa só o checkpoint (`checkpoints/unet_best.pt` ou `checkpoints/nmf_dicts.npz`), sem o dataset.
+  `--checkpoint` escolhe outro arquivo (ex.: `checkpoints/unet_noskip_best.pt`).
+- Exemplo pronto em `exemplo_separacao/` (*Al James - Schoolboy Facination*, música de teste
+  inteira, 3 min 20 s): mixtura e voz originais e a separação da U-Net. Os arquivos da raiz da pasta vêm dos
+  pesos do treino na CPU; os de `exemplo_separacao/gpu/`, dos pesos oficiais (GPU).
+  `exemplo_separacao/openunmix/` tem a mesma música separada pelo Open-Unmix (`umxhq`, trechos
+  de 30 s como na avaliação): `voz.wav` e `acompanhamento.wav` na saída nativa do modelo
+  (44,1 kHz, estéreo) e `*_8k.wav` reduzidos a 8192 Hz mono, para comparar com a U-Net.
 - Roda em CPU: uma música de 3 min leva cerca de 1 s com a U-Net e 5 s com a NMF.
 - `--sobreposicao`: blocos da U-Net com 50% de sobreposição (suaviza costuras; ~2× mais lento).
 - O resultado soa abafado: a 8192 Hz a banda vai só até 4096 Hz. É uma limitação da escolha
@@ -85,8 +100,8 @@ python scripts/fit_nmf.py --data data/processed     # -> checkpoints/nmf_dicts.n
 
 ```bash
 python scripts/train_unet.py --data data/processed --overfit-one 300   # teste de sanidade
-python scripts/train_unet.py --data data/processed                     # com skips
-python scripts/train_unet.py --data data/processed --no-skips          # ablação
+python scripts/train_unet.py --data data/processed --amp               # com skips
+python scripts/train_unet.py --data data/processed --amp --no-skips    # ablação
 ```
 
 - Salva `checkpoints/{unet,unet_noskip}_best.pt` (melhor validação) e `*_last.pt` (para `--resume`).
@@ -122,17 +137,34 @@ python scripts/make_figures.py                        # -> results/figures/*.pdf
 
 ### 3.5 Tempos aproximados
 
-Medidos numa CPU de 16 núcleos sem GPU.
+Medidos num notebook com CPU de 16 núcleos e GPU RTX 4050 Laptop (6 GB). Logs em `logs_full/`
+(CPU), `logs_gpu/` (treino na GPU) e `logs_eval/` (Open-Unmix e avaliação).
 
-| Etapa | CPU (16 núcleos) | GPU (Colab T4) |
+| Etapa | CPU (16 núcleos) | GPU (RTX 4050, 6 GB) |
 |---|---|---|
-| `prepare_data.py` (MUSDB18 completo) | PREENCHER | similar (limitado pelo ffmpeg) |
-| `fit_nmf.py` | PREENCHER | — (NumPy, CPU) |
-| `train_unet.py`, por passo (lote 16) | 0,36 s (0,52 s com dois treinos em paralelo) | não medido |
-| `train_unet.py`, treino completo | PREENCHER | não medido |
-| `run_openunmix.py` (50 músicas) | PREENCHER | mais rápido |
-| `evaluate.py` (5 métodos × 50 músicas) | PREENCHER | — |
+| `prepare_data.py` (MUSDB18 completo, 150 músicas, 9,8 h de áudio) | 7 min 31 s | — (limitado pelo ffmpeg) |
+| `fit_nmf.py` | 17 min 26 s | — (NumPy, CPU) |
+| `train_unet.py`, por passo (lote 16) | 0,36 s (0,52 s com dois treinos em paralelo) | 0,019 s com `--amp` (0,031 s em fp32) |
+| `train_unet.py`, 60 000 passos | não concluído (interrompido; ~6 h 23 min até 42 000 passos) | 19,9 min (com skips), 18,0 min (sem) |
+| `run_openunmix.py` (50 músicas, trechos de 30 s) | não medido (a música inteira estourou a RAM) | 4 min 45 s |
+| `evaluate.py`, estimativas + métricas (IRM, NMF e as duas U-Nets) | 9 min 47 s | — |
+| `evaluate.py`, só métricas (5 métodos × 50 músicas, estimativas em cache, 4 processos) | 1 min 37 s | — |
 | `separar.py`, música de 3 min | ~1 s (U-Net), ~5 s (NMF) | — |
+
+### 3.6 Resultados
+
+Mediana sobre as 50 músicas de teste das métricas BSS Eval v4, em dB (a 8192 Hz, mono;
+`results/summary_table.tex`, por música em `results/metrics_per_track.csv`):
+
+| Método | Voz: SDR | SIR | SAR | Acomp.: SDR | SIR | SAR |
+|---|---|---|---|---|---|---|
+| IRM (oráculo) | 8,68 | 19,92 | 8,92 | 15,34 | 21,36 | 16,34 |
+| Open-Unmix (`umxhq`) | 6,57 | 16,34 | 7,11 | 13,44 | 20,57 | 14,44 |
+| U-Net | 3,92 | 12,26 | 3,95 | 10,58 | 16,25 | 12,44 |
+| U-Net sem skips | 2,91 | 10,98 | 2,85 | 9,29 | 13,05 | 12,84 |
+| NMF supervisionada | 2,07 | 4,41 | 1,74 | 7,96 | 9,39 | 12,96 |
+
+Áudios de 15 s de todos os métodos em `results/audio_examples/` (lista em `exemplos.csv`).
 
 ---
 
@@ -155,24 +187,6 @@ M ⊙ |X| e |V|, normalizados pelo máximo de |X| em cada recorte; Adam com lr 1
 
 ---
 
-## 5. O que foi implementado pelo grupo × o que vem de bibliotecas
-
-| Componente | Implementado pelo grupo | Biblioteca |
-|---|---|---|
-| STFT/ISTFT com descarte do bin de Nyquist (`src/tf.py`) | invólucro, convenções de formato | `torch.stft` / `torch.istft` |
-| Leitura, mono, reamostragem (`src/audio_io.py`) | conversões e invólucros | `soundfile`, `librosa` (soxr), `ffmpeg` |
-| Preparação do MUSDB18 (`scripts/prepare_data.py`) | mixtura linear, formato `.npz` | `musdb` (leitura dos stems) |
-| Dataset com recortes e aumento de dados (`src/data.py`) | **sim, todo** | `torch.utils.data` |
-| NMF-KL e separação supervisionada (`src/nmf.py`) | **sim, do zero** (regras multiplicativas, máscara de Wiener) | só NumPy |
-| IRM (`src/oracle.py`) | **sim** | — |
-| U-Net com/sem skips (`src/unet.py`) | **sim** (arquitetura) | camadas do PyTorch |
-| Laço de treino, validação, early stopping (`scripts/train_unet.py`) | **sim** (PyTorch puro, sem Lightning) | `torch` |
-| Inferência em blocos com costura (`src/separate.py`, `separar.py`) | **sim** | — |
-| Métricas SDR/SIR/SAR (`src/metrics.py`) | agregação (medianas, janelas silenciosas) | `museval` (BSS Eval v4) |
-| Open-Unmix (`scripts/run_openunmix.py`) | só o invólucro de inferência | `openunmix` (modelo e pesos pré-treinados) |
-| Figuras e tabela (`scripts/make_figures.py`) | **sim** | `matplotlib` |
-
----
 
 ## 6. Estrutura
 
@@ -183,16 +197,41 @@ scripts/                  prepare_data, fit_nmf, train_unet, run_openunmix, eval
 separar.py                CLI de separação
 notebooks/                01_exploracao (máscaras e escuta), 02_treino_colab; gerados por build_notebooks.py
 tests/                    pytest (STFT, áudio, dados, NMF/IRM, U-Net, inferência)
-checkpoints/              unet_best.pt, unet_noskip_best.pt, nmf_dicts.npz
+checkpoints/              unet_best.pt, unet_noskip_best.pt, nmf_dicts.npz (oficiais);
+                          gpu/ (cópia dos oficiais) e cpu/ (treino interrompido na CPU)
 results/                  CSVs de métricas, figuras, tabela LaTeX, áudios de exemplo
+relatorio/                relatório em LaTeX (template IEEE: ieeeconf.cls, IEEEtran.bst, refs.bib)
+exemplo_separacao/        exemplo de separação de uma música de teste (seção 2)
+logs_full/, logs_gpu/, logs_eval/   saídas de terminal e tempos das rodadas completas
+notas_para_o_grupo.md     observações e perguntas para o grupo
+AI_USAGE_LOG.md           registro do uso de IA generativa, sessão a sessão
 ```
 
-Gerar o zip de entrega: `bash scripts/make_zip.sh NUMERO_DO_GRUPO [relatorio.pdf]`.
+### Relatório
+
+```bash
+cd relatorio && latexmk -pdf relatorio.tex
+```
+
+O `.tex` lê a tabela e as figuras de `\resdir` (`\resdir/summary_table.tex` e
+`\resdir/figures/`). Dentro deste repositório, `\resdir` deve ser `../results`; numa pasta única
+(como no Overleaf), com uma cópia de `results/` ao lado do `.tex`, deve ser `results`. Limite do
+roteiro: 6 páginas.
+
+### Zip de entrega
+
+`bash scripts/make_zip.sh NUMERO_DO_GRUPO relatorio/relatorio.pdf`. O zip leva o código, os
+checkpoints oficiais, `results/` (sem `estimates/`, `metrics_cache/` e `smoke_*`) e o PDF. Sem o
+2º argumento, o script só procura `relatorio*.pdf` na raiz do repositório.
 
 ## Referências
 
 - Jansson et al. (2017). *Singing Voice Separation with Deep U-Net Convolutional Networks*. ISMIR.
+- Ronneberger, Fischer & Brox (2015). *U-Net: Convolutional Networks for Biomedical Image Segmentation*. MICCAI.
 - Lee & Seung (2001). *Algorithms for Non-negative Matrix Factorization*. NeurIPS.
+- Smaragdis, Raj & Shashanka (2007). *Supervised and Semi-supervised Separation of Sounds from Single-Channel Mixtures*. ICA.
+- Vincent, Gribonval & Févotte (2006). *Performance Measurement in Blind Audio Source Separation*. IEEE TASLP.
+- Kingma & Ba (2015). *Adam: A Method for Stochastic Optimization*. ICLR.
 - Stöter, Liutkus & Ito (2018). *The 2018 Signal Separation Evaluation Campaign*. LVA/ICA.
 - Stöter et al. (2019). *Open-Unmix – A Reference Implementation for Music Source Separation*. JOSS.
 - Rafii et al. (2017). *The MUSDB18 corpus for music separation*. Zenodo.

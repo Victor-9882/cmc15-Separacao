@@ -1,0 +1,4 @@
+Trecho: 'BKS - Bulldozer', início 276.34 s, 128 quadros.
+Voz ativa: bins até 40 dB abaixo do pico de |V| no trecho.
+|V| > |X| em 33.0% dos bins com voz ativa (42.2% da energia da voz nesses bins).
+SDR da voz da IRM no trecho (BSS Eval v4): fase da mixtura 7.61 dB; fase verdadeira da voz 12.00 dB.

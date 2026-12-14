@@ -37,3 +37,5 @@ relatorio/*.blg
 relatorio/*.fls
 relatorio/*.fdb_latexmk
 relatorio/*.out
+
+AI_USAGE_LOG.md

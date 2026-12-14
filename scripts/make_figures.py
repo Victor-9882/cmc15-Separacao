@@ -2,7 +2,10 @@
 
 Figuras em {results}/figures/:
     1. espectrogramas.pdf   mixtura, voz real, voz U-Net e voz NMF (dB), mesmo trecho
-    2. mascaras.pdf         máscaras IRM, U-Net e NMF do mesmo trecho
+    2. mascaras.pdf         máscaras IRM, U-Net e NMF do mesmo trecho, mais a razão |V|/|X|
+                            (máscara que recuperaria |V|; > 1 onde a IRM não alcança).
+                            Grava em mascaras_info.txt o SDR da IRM no trecho com a fase
+                            da mixtura e com a fase verdadeira da voz.
     3. boxplot_sdr_voz.pdf  SDR da voz por método (uma caixa por método)
     4. curvas_perda.pdf     perdas de treino e validação, com e sem skips
 Tabela: {results}/summary_table.tex (mediana de SDR, SIR e SAR; requer \\usepackage{booktabs}).
@@ -74,7 +77,8 @@ def segment_masks(npz_path, start_s, unet_path, nmf_path):
     """Calcula magnitudes e máscaras de um trecho de 128 frames (~12 s).
 
     Saída:
-        dict com mag_x, mag_v (512, T) e masks {'irm', 'unet', 'nmf'} (as que existirem).
+        dict com mag_x, mag_v (512, T), phase_x, phase_v (512, T), as formas de onda
+        do trecho (seg) e masks {'irm', 'unet', 'nmf'} (as que existirem).
     """
     from src.nmf import separate_nmf
     from src.oracle import irm
@@ -86,8 +90,8 @@ def segment_masks(npz_path, start_s, unet_path, nmf_path):
         L = (PATCH_FRAMES - 1) * HOP
         seg = {k: d[k][n0:n0 + L] for k in ("mix", "vocals", "accomp")}
     to_t = lambda x: torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)).unsqueeze(0)
-    mag_x = stft(to_t(seg["mix"]))[0][0]
-    mag_v = stft(to_t(seg["vocals"]))[0][0]
+    mag_x, phase_x = (a[0] for a in stft(to_t(seg["mix"])))
+    mag_v, phase_v = (a[0] for a in stft(to_t(seg["vocals"])))
     mag_a = stft(to_t(seg["accomp"]))[0][0]
     masks = {"irm": irm(mag_v, mag_a).numpy()}
     if unet_path and Path(unet_path).exists():
@@ -99,7 +103,8 @@ def segment_masks(npz_path, start_s, unet_path, nmf_path):
         masks["nmf"] = separate_nmf(mag_x.double().numpy(), W_v, W_a, iters)
     else:
         print(f"[aviso] sem NMF ({nmf_path}): figuras 1-2 sem a NMF")
-    return {"mag_x": mag_x.numpy(), "mag_v": mag_v.numpy(), "masks": masks}
+    return {"mag_x": mag_x.numpy(), "mag_v": mag_v.numpy(), "phase_x": phase_x.numpy(),
+            "phase_v": phase_v.numpy(), "seg": seg, "masks": masks}
 
 
 def _tf_axes(ax, T, show_x=True, show_y=True):
@@ -149,25 +154,70 @@ def fig_spectrograms(seg, track, out):
     print(f"figura 1: {out} (trecho de '{track}')")
 
 
+VOICE_FLOOR_DB = 40  # bins da voz a mais de 40 dB abaixo do pico do trecho = voz inativa
+
+
 def fig_masks(seg, track, out):
-    """Figura 2: máscaras da voz (IRM, U-Net, NMF), uma por linha, eixo de tempo comum."""
+    """Figura 2: máscaras da voz (IRM, U-Net, NMF) e a razão |V|/|X|, em grade 2x2.
+
+    O 4º painel mostra |V|/|X|, a máscara que recuperaria exatamente |V|. Onde ela
+    passa de 1 (voz e acompanhamento se cancelam em parte, |V| > |X|), nenhuma
+    máscara em [0, 1] alcança |V|: esses bins saem em laranja (cor "acima da escala").
+    Bins com a voz inativa (VOICE_FLOOR_DB abaixo do pico) ficam em cinza.
+    """
     names = [("irm", "IRM (oráculo)"), ("unet", "U-Net"), ("nmf", "NMF")]
-    names = [(k, t) for k, t in names if k in seg["masks"]]
-    T = seg["mag_x"].shape[1]
+    panels = [(t, seg["masks"][k]) for k, t in names if k in seg["masks"]]
+    mag_x, mag_v = seg["mag_x"], seg["mag_v"]
+    ratio = mag_v / (mag_x + 1e-8)
+    active = 20 * np.log10(mag_v + 1e-8) > 20 * np.log10(mag_v.max()) - VOICE_FLOOR_DB
+    panels.append((r"$|V|/|X|$ (laranja: $>1$)", np.where(active, ratio, np.nan)))
+    cmap = SEQ.with_extremes(over=ORANGE, bad="#ececec")
+    T = mag_x.shape[1]
     extent = [0, T * HOP / SR, 0, SR / 2 / 1000]
-    fig, axes = plt.subplots(len(names), 1, figsize=(COL_W, 1.15 * len(names) + 0.35), sharex=True,
-                             squeeze=False, gridspec_kw={"hspace": 0.45})
-    for k, (ax, (key, title)) in enumerate(zip(axes[:, 0], names)):
-        im = ax.imshow(seg["masks"][key], origin="lower", aspect="auto", extent=extent, cmap=SEQ,
+    rows = int(np.ceil(len(panels) / 2))
+    fig, axes = plt.subplots(rows, 2, figsize=(COL_W, 1.45 * rows + 0.35), squeeze=False)
+    for k, ax in enumerate(axes.flat):
+        if k >= len(panels):
+            ax.axis("off")
+            continue
+        title, m = panels[k]
+        im = ax.imshow(m, origin="lower", aspect="auto", extent=extent, cmap=cmap,
                        vmin=0, vmax=1, interpolation="nearest", rasterized=True)
-        ax.set_title(title, color=TEXT, loc="left", pad=3)
-        _tf_axes(ax, T, show_x=k == len(names) - 1)
-    cb = fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.9, pad=0.02)
+        ax.set_title(title, color=TEXT)
+        _tf_axes(ax, T, show_x=k >= len(panels) - 2, show_y=k % 2 == 0)
+    cb = fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.9, pad=0.02, extend="max")
     cb.set_label("máscara da voz")
     cb.outline.set_visible(False)
     fig.savefig(out, dpi=300)
     plt.close(fig)
-    print(f"figura 2: {out}")
+    over = (ratio > 1) & active
+    frac = over.sum() / active.sum()
+    energy = (mag_v[over] ** 2).sum() / (mag_v[active] ** 2).sum()
+    print(f"figura 2: {out} (|V| > |X| em {100 * frac:.1f}% dos bins com voz ativa, "
+          f"{100 * energy:.1f}% da energia da voz)")
+    return frac, energy
+
+
+def irm_phase_sdr(seg):
+    """SDR (BSS Eval v4, como no evaluate.py) da voz da IRM no trecho das figuras,
+    reconstruída com a fase da mixtura (o método real) e com a fase verdadeira da voz.
+
+    Saída:
+        (sdr_fase_mixtura, sdr_fase_voz) em dB.
+    """
+    from src.metrics import evaluate_track
+    from src.tf import istft
+
+    w = seg["seg"]
+    n = len(w["mix"])
+    est_mag = torch.from_numpy(seg["masks"]["irm"] * seg["mag_x"]).unsqueeze(0)
+    out = []
+    for ph in (seg["phase_x"], seg["phase_v"]):
+        v_hat = istft(est_mag, torch.from_numpy(ph).unsqueeze(0), length=n)[0].numpy()
+        refs = np.stack([w["vocals"], w["accomp"]])
+        ests = np.stack([v_hat, w["mix"] - v_hat])
+        out.append(evaluate_track(refs, ests, SR)["vocals"]["SDR"])
+    return tuple(out)
 
 
 def read_metrics(path):
@@ -279,6 +329,9 @@ def main():
     p.add_argument("--logs", default=None, help="pasta dos train_log_*.csv (padrão: --results)")
     p.add_argument("--track", default=None, help="música das figuras 1-2 (padrão: exemplo 1)")
     p.add_argument("--start-s", type=float, default=None, help="início do trecho (s)")
+    p.add_argument("--only", nargs="+", default=None,
+                   choices=["espectrogramas", "mascaras", "boxplot", "tabela", "perdas"],
+                   help="gera só estes itens (padrão: todos)")
     args = p.parse_args()
 
     torch.manual_seed(0)
@@ -286,23 +339,41 @@ def main():
     figs = results / "figures"
     figs.mkdir(parents=True, exist_ok=True)
 
+    want = lambda item: args.only is None or item in args.only
+
     npz, track, start_s = pick_segment(results, Path(args.data), args.track, args.start_s)
-    if npz.exists():
-        seg = segment_masks(npz, start_s, args.unet, args.nmf)
-        fig_spectrograms(seg, track, figs / "espectrogramas.pdf")
-        fig_masks(seg, track, figs / "mascaras.pdf")
-    else:
-        print(f"[aviso] figuras 1-2: {npz} não existe")
+    if want("espectrogramas") or want("mascaras"):
+        if npz.exists():
+            seg = segment_masks(npz, start_s, args.unet, args.nmf)
+            if want("espectrogramas"):
+                fig_spectrograms(seg, track, figs / "espectrogramas.pdf")
+            if want("mascaras"):
+                frac, energy = fig_masks(seg, track, figs / "mascaras.pdf")
+                sdr_x, sdr_v = irm_phase_sdr(seg)
+                info = (f"Trecho: '{track}', início {start_s:.2f} s, {PATCH_FRAMES} quadros.\n"
+                        f"Voz ativa: bins até {VOICE_FLOOR_DB} dB abaixo do pico de |V| no trecho.\n"
+                        f"|V| > |X| em {100 * frac:.1f}% dos bins com voz ativa "
+                        f"({100 * energy:.1f}% da energia da voz nesses bins).\n"
+                        f"SDR da voz da IRM no trecho (BSS Eval v4): fase da mixtura {sdr_x:.2f} dB; "
+                        f"fase verdadeira da voz {sdr_v:.2f} dB.\n")
+                (figs / "mascaras_info.txt").write_text(info, encoding="utf-8")
+                print(info, end="")
+        else:
+            print(f"[aviso] figuras 1-2: {npz} não existe")
 
     metrics = results / "metrics_per_track.csv"
-    if metrics.exists():
-        rows = read_metrics(metrics)
-        fig_boxplot(rows, figs / "boxplot_sdr_voz.pdf")
-        summary_table(rows, results / "summary_table.tex")
-    else:
-        print(f"[aviso] figura 3 e tabela: {metrics} não existe (rode scripts/evaluate.py)")
+    if want("boxplot") or want("tabela"):
+        if metrics.exists():
+            rows = read_metrics(metrics)
+            if want("boxplot"):
+                fig_boxplot(rows, figs / "boxplot_sdr_voz.pdf")
+            if want("tabela"):
+                summary_table(rows, results / "summary_table.tex")
+        else:
+            print(f"[aviso] figura 3 e tabela: {metrics} não existe (rode scripts/evaluate.py)")
 
-    fig_losses(Path(args.logs) if args.logs else results, figs / "curvas_perda.pdf")
+    if want("perdas"):
+        fig_losses(Path(args.logs) if args.logs else results, figs / "curvas_perda.pdf")
 
 
 if __name__ == "__main__":

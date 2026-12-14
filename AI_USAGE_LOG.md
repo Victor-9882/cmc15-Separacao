@@ -234,3 +234,38 @@ A pedido do usuário: `run_openunmix.py`, `evaluate.py` e `make_figures.py` no M
 - A pedido do usuário, a pasta do relatório foi movida de `Exame/relatorio/` para
   `relatorio/` dentro do repositório (`\resdir` = `../results`) e entrou no commit; as 14
   estimativas antigas do Open-Unmix ficaram fora do Git (`.gitignore`).
+
+## 2026-12-13 · Fig. 5 (máscaras) com o limite da IRM
+
+A pedido do usuário, para embasar na figura o trecho da Discussão sobre a IRM não ser perfeita:
+- `scripts/make_figures.py`: a figura das máscaras passou a ser uma grade 2x2 (IRM, U-Net, NMF e
+  a razão |V|/|X|, só nos bins com voz ativa, a até 40 dB do pico; laranja = |V| > |X|, que
+  nenhuma máscara em [0, 1] alcança). Nova função `irm_phase_sdr`: SDR (BSS Eval v4, mesmo
+  `src/metrics.py`) da voz da IRM no trecho com a fase da mixtura e com a fase verdadeira da voz.
+  Os números vão para `results/figures/mascaras_info.txt`. Nova opção `--only` para gerar só
+  alguns itens; só `mascaras.pdf` foi regenerada.
+- Trecho 'BKS - Bulldozer' (276,34 s): |V| > |X| em 33,0% dos bins com voz ativa (42,2% da
+  energia da voz); SDR da IRM 7,61 dB com a fase da mixtura e 12,00 dB com a fase da voz.
+- `relatorio/relatorio.tex`: só a legenda da Fig. 5 (descritiva, com esses números).
+
+## 2026-12-13 · README atualizado
+
+A pedido do usuário, o README foi completado com o estado atual do projeto (sem mudar código):
+instalação com GPU (cu128); opções de `train_unet.py` (`--amp`, `--device` etc.), `evaluate.py`,
+`run_openunmix.py` e `make_figures.py` (`--only`, `mascaras_info.txt`, nova Fig. das máscaras);
+origem dos pesos oficiais (GPU) e de `checkpoints/cpu/`; tabela de tempos preenchida a partir de
+`logs_full/`, `logs_gpu/` e `logs_eval/`; tabela de resultados (a mesma de `summary_table.tex`);
+`exemplo_separacao/`; estrutura com `relatorio/`, logs, notas e este log; como compilar o
+relatório (`\resdir`) e usar `make_zip.sh` com `relatorio/relatorio.pdf`; referências que
+faltavam (Ronneberger, Smaragdis, Vincent, Kingma), conforme `relatorio/refs.bib`.
+
+## 2026-12-13 · Exemplo de separação com o Open-Unmix
+
+A pedido do usuário: `exemplo_separacao/mistura_original.wav` (Al James - Schoolboy Facination)
+separada pelo Open-Unmix `umxhq` na GPU, com `separate_in_chunks` de `scripts/run_openunmix.py`
+(trechos de 30 s, 2 s de sobreposição), por um script avulso fora do projeto. Saída em
+`exemplo_separacao/openunmix/`: `voz.wav` e `acompanhamento.wav` (44,1 kHz estéreo, PCM 16 bits,
+pico 0,72) e `voz_8k.wav`, `acompanhamento_8k.wav` (8192 Hz mono, como a U-Net). Separação em
+3,1 s. Conferência: a voz a 8 kHz difere da estimativa usada na avaliação
+(`results/estimates/openunmix/`) em −29,8 dB. Os pesos não estavam mais em `data/torch_hub/` e
+foram baixados de novo do Zenodo (4 × 34 MB). README atualizado.
